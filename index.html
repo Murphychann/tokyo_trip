@@ -17,7 +17,7 @@ dialog{background:#111a38;color:var(--tx);border:1px solid var(--line);border-ra
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 // Supabaseの「Project URL」と「anon(公開)キー」。空ならこの端末だけに保存。service_roleキーは絶対に書かない
-const SB_URL='', SB_ANON='';
+const SB_URL='https://iqighqplmzugoezswkpi.supabase.co', SB_ANON='sb_publishable_RplLjn0N8H_TB8xn23KNFQ_oLyEKu0L';
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let KEY=new URLSearchParams(location.hash.slice(1)).get('t');
 if(!KEY){KEY=localStorage.tripKey||(crypto.randomUUID()+crypto.randomUUID()).replace(/-/g,'');location.hash='t='+KEY}
