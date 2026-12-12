@@ -17,22 +17,23 @@ dialog{background:#111a38;color:var(--tx);border:1px solid var(--line);border-ra
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 // Supabaseの「Project URL」と「anon(公開)キー」。空ならこの端末だけに保存。service_roleキーは絶対に書かない
-const SB_URL='https://iqighqplmzugoezswkpi.supabase.co', SB_ANON='sb_publishable_RplLjn0N8H_TB8xn23KNFQ_oLyEKu0L';
+const SB_URL='https://iqighqplmzugoezswkpi.supabase.co/', SB_ANON='sb_publishable_RplLjn0N8H_TB8xn23KNFQ_oLyEKu0L';
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let KEY=new URLSearchParams(location.hash.slice(1)).get('t');
 if(!KEY){KEY=localStorage.tripKey||(crypto.randomUUID()+crypto.randomUUID()).replace(/-/g,'');location.hash='t='+KEY}
 localStorage.tripKey=KEY;
 const db=SB_URL&&window.supabase?supabase.createClient(SB_URL,SB_ANON,{global:{headers:{'x-trip-key':KEY}}}):null;
 const LS='trip:'+KEY;let items=[],logs=[],tab='home',day=1,place='柏駅',ch;
-const DAYS={1:'12/27(日) 東京',2:'12/28(月) 鎌倉・江の島',3:'12/29(火) コミケ'};
+const DAYS={0:'12/26(土) 前日',1:'12/27(日) 東京',2:'12/28(月) 鎌倉・江の島・渋谷',3:'12/29(火) コミケ'};
 const F={
-ev:{title:'予定名',day:'日(1〜3)',start:'開始|time',end:'終了|time',place:'場所',desc:'詳細説明|area',move:'移動手段',url:'参考URL',memo:'メモ|area'},
+ev:{title:'予定名',day:'日(0=前日〜3)',start:'開始|time',end:'終了|time',place:'場所',desc:'詳細説明|area',move:'移動手段',url:'参考URL',memo:'メモ|area'},
 cost:{title:'項目',cat:'カテゴリ',date:'日付',min:'一人あたり最低(円)|number',max:'一人あたり最高(円)|number',paid:'支払い|未払い,支払済',url:'URL'},
 member:{title:'名前'},check:{title:'持ち物'},memo:{title:'メモ|area'},comment:{title:'コメント|area'},meta:{title:'参加人数|number'}};
-const MAPS='柏駅,ビーグル東京ホステル,秋葉原,浅草,明治神宮,横浜のホテル,鶴岡八幡宮,鎌倉大仏,長谷寺,江の島,横浜中華街,東京ビッグサイト,東京駅'.split(',');
+const MAPS='柏駅,北千住駅,木更津,ビーグル東京ホステル,秋葉原,浅草,明治神宮,横浜のホテル,鶴岡八幡宮,鎌倉大仏,長谷寺,江の島,横浜中華街,東京ビッグサイト,東京駅'.split(',');
 function seed(){const a=[];let n=0;const add=(kind,d)=>a.push({id:'seed-'+a.length,kind,data:{order:n++,...d},version:1,deleted:false});
 const e=(day,title,start='',end='',place='',o={})=>add('ev',{day,title,start,end,place,...o});
-e(1,'柏駅集合・レンタカーを借りる','','08:00','柏駅',{memo:'8:00まで'});e(1,'ぐりふを拾う','10:00','','ビーグル東京ホステル');e(1,'秋葉原 通過','','','秋葉原');e(1,'浅草観光・昼食','11:00','12:00','浅草');e(1,'明治神宮','13:00','13:40','明治神宮');e(1,'横浜のホテルにチェックイン','15:00','','横浜のホテル');e(1,'ホテル出発','15:15','','横浜のホテル');e(1,'柏駅到着','18:05','','柏駅');e(1,'柏駅出発','18:24','','柏駅');e(1,'池袋駅到着','19:07','','池袋駅');e(1,'ホテル到着(予定)','21:30','','',{memo:'21:30頃'});
+e(0,'柏駅集合・駅で夕食','17:00','','柏駅');e(0,'レンタカーを借りる','18:00');e(0,'木更津へ(アクアライン経由)','','','木更津',{move:'レンタカー'});e(0,'帰り(千葉市経由)','','','',{move:'レンタカー'});
+e(1,'柏集合','08:00','','柏駅',{memo:'8:00ごろ'});e(1,'柏駅から北千住駅へ移動','08:33','','北千住駅');e(1,'北千住でレンタカーを借りる','','','北千住駅');e(1,'ぐりふを拾う','10:00','','ビーグル東京ホステル');e(1,'浅草(昼食含む)','11:00','12:00','浅草');e(1,'明治神宮','13:00','13:40','明治神宮');e(1,'横浜のホテルにチェックイン','15:00','','横浜のホテル');e(1,'ホテル発 → 北千住駅着','15:15','16:20','北千住駅');e(1,'北千住駅発 → 池袋着','16:40','19:07','池袋駅');e(1,'ホテル到着(予定)','21:30','','',{memo:'21:30ごろ(未確定)'});
 e(2,'横浜でレンタカーを借りる','08:30','','横浜');['昼食(未定)','鶴岡八幡宮','鎌倉大仏','長谷寺','江の島','一旦ホテルに戻る'].forEach((t,i)=>e(2,t,'','',i==0?'':i==5?'横浜のホテル':t));e(2,'夕食','','','横浜中華街');e(2,'ホテルへ戻る','','','横浜のホテル');
 e(3,'ホテル出発');e(3,'公共交通機関で移動','','','東京ビッグサイト',{move:'公共交通機関'});e(3,'コミックマーケット','','','東京ビッグサイト');e(3,'解散','','','東京駅');
 const c=(title,cat,date,min,max,url='')=>add('cost',{title,cat,date,min,max,url,paid:'未払い'});
@@ -66,7 +67,7 @@ const list=k=>items.filter(x=>x.kind===k&&!x.deleted).sort((a,b)=>(a.data.day-b.
 const get=id=>items.find(x=>x.id===id);
 const fresh=(kind,data={})=>({id:crypto.randomUUID(),kind,data:{order:Date.now(),...data}});
 function edit(it){const d=$('#dlg');d.innerHTML='<form method="dialog">'+Object.entries(F[it.kind]).map(([k,v])=>{const[l,t='text']=v.split('|'),val=esc(it.data[k]);
- return `<label>${l}${t==='area'?`<textarea name="${k}">${val}</textarea>`:t.includes(',')?`<select name="${k}">${t.split(',').map(o=>`<option ${o===it.data[k]?'selected':''}>${o}</option>`).join('')}</select>`:`<input name="${k}" type="${t}" value="${val}" ${k==='title'?'required':k==='day'?'type="number" min="1" max="3" required':''}>`}</label>`}).join('')+'<div class="row"><button class="on">保存</button><button type="button" onclick="dlg.close()">やめる</button></div></form>';
+ return `<label>${l}${t==='area'?`<textarea name="${k}">${val}</textarea>`:t.includes(',')?`<select name="${k}">${t.split(',').map(o=>`<option ${o===it.data[k]?'selected':''}>${o}</option>`).join('')}</select>`:`<input name="${k}" type="${t}" value="${val}" ${k==='title'?'required':k==='day'?'type="number" min="0" max="3" required':''}>`}</label>`}).join('')+'<div class="row"><button class="on">保存</button><button type="button" onclick="dlg.close()">やめる</button></div></form>';
  d.firstChild.onsubmit=e=>put(it,{...it.data,...Object.fromEntries(new FormData(e.target))});d.showModal()}
 const btn=(t,a,id='',c='')=>`<button class="${c}" data-a="${a}" data-id="${esc(id)}">${t}</button>`;
 const link=(u,t)=>/^https?:\/\//.test(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`:'';
@@ -82,9 +83,9 @@ const totals=()=>`<div class="c"><b>一人あたり ${yen(sum('min'))}〜${yen(s
 const history=()=>'<h3>最近の編集</h3>'+(logs.slice(0,8).map(l=>`<div><small>${new Date(l.at).toLocaleString('ja-JP')}</small> ${esc(l.who)}が「${esc(l.title)}」を${esc(l.action)}</div>`).join('')||'まだありません');
 const simple=(k,h)=>`<h3>${h}</h3>${btn('追加','add',k)}`+list(k).map(x=>`<div class="c ${x.data.done?'done':''}">${esc(x.data.title)}<div class="row">${k==='check'?btn(x.data.done?'未準備に戻す':'準備OK','done',x.id):''}${tools(x)}</div></div>`).join('');
 const V={
-home(){const now=new Date().toLocaleDateString('sv'),left=Math.ceil((new Date('2026-12-27T00:00')-new Date(now+'T00:00'))/864e5),next=list('ev').find(x=>!x.data.done&&`2026-12-${26+ +x.data.day}`>=now);
- return `<h1>Tokyo Trip 2026</h1><p>2026/12/27〜12/29<br><b>${left>0?'あと'+left+'日':now<='2026-12-29'?'旅行中':'旅行は終了'}</b> / 参加 ${people()||'未設定'}${people()?'人':''}</p><div class="row">${btn('参加人数を設定','meta')}${btn('名前: '+esc(localStorage.nick||'未設定'),'nick')}${btn('招待URLをコピー','url')}${btn('旅行情報をコピー','copy')}</div>${totals()}<h3>直近の予定</h3>${next?evCard(next):'なし'}<h3>全予定</h3>${list('ev').map(x=>`<div><small>12/${26+ +x.data.day} ${time(x.data)}</small> ${esc(x.data.title)}</div>`).join('')}${history()}`},
-plan:()=>`<div class="row">${[1,2,3].map(n=>btn(DAYS[n],'day',n,n==day?'on':'')).join('')}</div><p>${btn('予定を追加','add','ev')}</p>`+list('ev').filter(x=>x.data.day==day).map(evCard).join(''),
+home(){const now=new Date().toLocaleDateString('sv'),left=Math.ceil((new Date('2026-12-26T00:00')-new Date(now+'T00:00'))/864e5),next=list('ev').find(x=>!x.data.done&&`2026-12-${26+ +x.data.day}`>=now);
+ return `<h1>Tokyo Trip 2026</h1><p>2026/12/26〜12/29<br><b>${left>0?'あと'+left+'日':now<='2026-12-29'?'旅行中':'旅行は終了'}</b> / 参加 ${people()||'未設定'}${people()?'人':''}</p><div class="row">${btn('参加人数を設定','meta')}${btn('名前: '+esc(localStorage.nick||'未設定'),'nick')}${btn('招待URLをコピー','url')}${btn('旅行情報をコピー','copy')}</div>${totals()}<h3>直近の予定</h3>${next?evCard(next):'なし'}<h3>全予定</h3>${list('ev').map(x=>`<div><small>12/${26+ +x.data.day} ${time(x.data)}</small> ${esc(x.data.title)}</div>`).join('')}${history()}`},
+plan:()=>`<div class="row">${[0,1,2,3].map(n=>btn(DAYS[n],'day',n,n==day?'on':'')).join('')}</div><p>${btn('予定を追加','add','ev')}</p>`+list('ev').filter(x=>x.data.day==day).map(evCard).join(''),
 cost:()=>totals()+btn('費用を追加','add','cost')+list('cost').map(({id,data:d})=>`<div class="c"><small>${esc(d.cat)} ${esc(d.date)} / ${esc(d.paid)}</small><br><b>${esc(d.title)}</b><br>${d.min!==''?yen(+d.min)+'〜'+yen(+d.max||+d.min):'料金未設定'} ${link(d.url,'リンク')}<div class="row">${tools({id})}</div></div>`).join(''),
 map:()=>`<iframe title="地図" src="https://www.google.com/maps?output=embed&q=${encodeURIComponent(place)}"></iframe><div class="row">${MAPS.map(p=>btn(p,'place',p,p===place?'on':'')).join('')}</div><p>${link(map(place),'Google Mapsで開く')}</p><small>「横浜のホテル」は正式名称が未設定のため、検索結果が正しいとは限りません。</small>`,
 more:()=>simple('member','参加者')+simple('check','持ち物')+simple('memo','旅行メモ')+'<h3>参考リンク</h3>'+items.filter(x=>!x.deleted&&x.data.url).map(x=>`<div>${link(x.data.url,esc(x.data.title))}</div>`).join('')};
