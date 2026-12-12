@@ -1,0 +1,105 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tokyo Trip 2026</title>
+<style>
+:root{color-scheme:dark;--bg:#080d1f;--card:#ffffff0d;--line:#ffffff1f;--tx:#e9edff;--sub:#9aa6cc;--ac:#7c8cff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(at 90% 0,#2a1f5c,var(--bg) 55%) fixed;color:var(--tx);font:15px/1.6 system-ui,sans-serif}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;overflow:auto;background:#0b1128ee;padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:2}
+main{max-width:820px;margin:auto;padding:16px 16px 100px}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 12px}
+button{cursor:pointer;white-space:nowrap}.on{background:var(--ac);color:#080d1f}a{color:var(--ac)}
+.c{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0;backdrop-filter:blur(8px);overflow-wrap:anywhere}
+.ev{margin-left:16px;position:relative}.ev:before{content:"";position:absolute;left:-13px;top:-11px;bottom:-11px;width:3px;background:var(--ac)}
+.ev:after{content:"";position:absolute;left:-18px;top:20px;width:9px;height:9px;border:2px solid var(--ac);border-radius:9px;background:var(--bg)}
+.done{opacity:.5}small{color:var(--sub)}.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+dialog{background:#111a38;color:var(--tx);border:1px solid var(--line);border-radius:16px;width:min(440px,92vw)}label{display:block;margin:8px 0}label>*{display:block;width:100%}option{background:#111a38}iframe{width:100%;height:340px;border:0;border-radius:16px}
+@media(min-width:800px){nav{top:0;right:auto;width:180px;flex-direction:column}main{padding-left:200px;max-width:1000px}}
+</style>
+<nav id="nav"></nav><main id="main">読み込み中…</main><dialog id="dlg"></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// Supabaseの「Project URL」と「anon(公開)キー」。空ならこの端末だけに保存。service_roleキーは絶対に書かない
+const SB_URL='', SB_ANON='';
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let KEY=new URLSearchParams(location.hash.slice(1)).get('t');
+if(!KEY){KEY=localStorage.tripKey||(crypto.randomUUID()+crypto.randomUUID()).replace(/-/g,'');location.hash='t='+KEY}
+localStorage.tripKey=KEY;
+const db=SB_URL&&window.supabase?supabase.createClient(SB_URL,SB_ANON,{global:{headers:{'x-trip-key':KEY}}}):null;
+const LS='trip:'+KEY;let items=[],logs=[],tab='home',day=1,place='柏駅',ch;
+const DAYS={1:'12/27(日) 東京',2:'12/28(月) 鎌倉・江の島',3:'12/29(火) コミケ'};
+const F={
+ev:{title:'予定名',day:'日(1〜3)',start:'開始|time',end:'終了|time',place:'場所',desc:'詳細説明|area',move:'移動手段',url:'参考URL',memo:'メモ|area'},
+cost:{title:'項目',cat:'カテゴリ',date:'日付',min:'一人あたり最低(円)|number',max:'一人あたり最高(円)|number',paid:'支払い|未払い,支払済',url:'URL'},
+member:{title:'名前'},check:{title:'持ち物'},memo:{title:'メモ|area'},comment:{title:'コメント|area'},meta:{title:'参加人数|number'}};
+const MAPS='柏駅,ビーグル東京ホステル,秋葉原,浅草,明治神宮,横浜のホテル,鶴岡八幡宮,鎌倉大仏,長谷寺,江の島,横浜中華街,東京ビッグサイト,東京駅'.split(',');
+function seed(){const a=[];let n=0;const add=(kind,d)=>a.push({id:'seed-'+a.length,kind,data:{order:n++,...d},version:1,deleted:false});
+const e=(day,title,start='',end='',place='',o={})=>add('ev',{day,title,start,end,place,...o});
+e(1,'柏駅集合・レンタカーを借りる','','08:00','柏駅',{memo:'8:00まで'});e(1,'ぐりふを拾う','10:00','','ビーグル東京ホステル');e(1,'秋葉原 通過','','','秋葉原');e(1,'浅草観光・昼食','11:00','12:00','浅草');e(1,'明治神宮','13:00','13:40','明治神宮');e(1,'横浜のホテルにチェックイン','15:00','','横浜のホテル');e(1,'ホテル出発','15:15','','横浜のホテル');e(1,'柏駅到着','18:05','','柏駅');e(1,'柏駅出発','18:24','','柏駅');e(1,'池袋駅到着','19:07','','池袋駅');e(1,'ホテル到着(予定)','21:30','','',{memo:'21:30頃'});
+e(2,'横浜でレンタカーを借りる','08:30','','横浜');['昼食(未定)','鶴岡八幡宮','鎌倉大仏','長谷寺','江の島','一旦ホテルに戻る'].forEach((t,i)=>e(2,t,'','',i==0?'':i==5?'横浜のホテル':t));e(2,'夕食','','','横浜中華街');e(2,'ホテルへ戻る','','','横浜のホテル');
+e(3,'ホテル出発');e(3,'公共交通機関で移動','','','東京ビッグサイト',{move:'公共交通機関'});e(3,'コミックマーケット','','','東京ビッグサイト');e(3,'解散','','','東京駅');
+const c=(title,cat,date,min,max,url='')=>add('cost',{title,cat,date,min,max,url,paid:'未払い'});
+c('柏→池袋(最高額)','交通','',717,717);c('池袋→鶴見(最高額)','交通','',716,716);
+c('ホテルリブマックス','宿泊','',13704,13704,'https://maps.app.goo.gl/TNQALrTF3AV8WoPu8');
+c('ぐりかすのホテル(料金未設定)','宿泊','','','','https://www.jalan.net/yad301474/?adultNum=1&distCd=01&stayYear=2026&stayMonth=12&stayDay=26&screenId=UWW1701&callbackHistFlg=1&stayCount=1&maxPrice=9000&rootCd=04m');
+c('浅草で食事','食費','12/28 昼',500,2000);c('炭火焼肉 牛道 池袋本店','食費','12/28 夜',3278,3278,'https://tabelog.com/tokyo/A1305/A130501/13215481/');
+c('ラッテリア ベベ カマクラ','食費','12/29 昼',1000,1999,'https://tabelog.com/kanagawa/A1404/A140402/14058636/');c('横浜中華街','食費','12/29 夜',1000,3000);
+return a}
+const local=()=>localStorage[LS]=JSON.stringify({items,logs});
+async function load(){
+ if(!db){const s=localStorage[LS];if(s)({items,logs}=JSON.parse(s));else{items=seed();local()}return render()}
+ const q=()=>db.from('items').select('*').eq('trip_key',KEY);
+ let r=await q();
+ if(!r.error&&!r.data.length){const s=await db.from('items').upsert(seed().map(x=>({...x,trip_key:KEY})),{onConflict:'trip_key,id',ignoreDuplicates:true});r=s.error?s:await q()}
+ const h=await db.from('history').select('*').eq('trip_key',KEY).order('id',{ascending:false}).limit(20);
+ if(r.error||h.error){$('#main').textContent='読み込みに失敗しました。通信とSupabaseの設定を確認して再読み込みしてください: '+(r.error||h.error).message;return}
+ items=r.data;logs=h.data;render()}
+async function put(it,data,deleted=false){
+ const who=localStorage.nick||'名無し';
+ if(!db){const cur=items.find(x=>x.id===it.id);if(cur&&cur.version!==it.version)return alert('他の人が先に更新しました。開き直してください');
+  const n={...it,data,deleted,version:(it.version||0)+1};cur?items[items.indexOf(cur)]=n:items.push(n);
+  logs.unshift({who,title:data.title,action:deleted?'削除':cur?'編集':'追加',at:Date.now()});logs.length=Math.min(logs.length,20);local();return render()}
+ const row={data,deleted,updated_by:who,version:(it.version||0)+1};
+ const r=await(it.version?db.from('items').update(row).eq('trip_key',KEY).eq('id',it.id).eq('version',it.version).select():db.from('items').insert({...row,id:it.id,kind:it.kind,trip_key:KEY}).select());
+ if(r.error)return alert('保存できませんでした: '+r.error.message);
+ if(!r.data.length)alert('他の人が先に更新しました。最新の内容を確認してやり直してください');
+ else ch.send({type:'broadcast',event:'changed',payload:{}});
+ await load()}
+const list=k=>items.filter(x=>x.kind===k&&!x.deleted).sort((a,b)=>(a.data.day-b.data.day)||(a.data.order-b.data.order));
+const get=id=>items.find(x=>x.id===id);
+const fresh=(kind,data={})=>({id:crypto.randomUUID(),kind,data:{order:Date.now(),...data}});
+function edit(it){const d=$('#dlg');d.innerHTML='<form method="dialog">'+Object.entries(F[it.kind]).map(([k,v])=>{const[l,t='text']=v.split('|'),val=esc(it.data[k]);
+ return `<label>${l}${t==='area'?`<textarea name="${k}">${val}</textarea>`:t.includes(',')?`<select name="${k}">${t.split(',').map(o=>`<option ${o===it.data[k]?'selected':''}>${o}</option>`).join('')}</select>`:`<input name="${k}" type="${t}" value="${val}" ${k==='title'?'required':k==='day'?'type="number" min="1" max="3" required':''}>`}</label>`}).join('')+'<div class="row"><button class="on">保存</button><button type="button" onclick="dlg.close()">やめる</button></div></form>';
+ d.firstChild.onsubmit=e=>put(it,{...it.data,...Object.fromEntries(new FormData(e.target))});d.showModal()}
+const btn=(t,a,id='',c='')=>`<button class="${c}" data-a="${a}" data-id="${esc(id)}">${t}</button>`;
+const link=(u,t)=>/^https?:\/\//.test(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`:'';
+const map=p=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p);
+const tools=x=>btn('編集','edit',x.id)+btn('削除','del',x.id);
+const time=d=>d.start||d.end?`${esc(d.start)}〜${esc(d.end)}`:'時間未定';
+const evCard=x=>{const d=x.data;return `<div class="c ev ${d.done?'done':''}"><small>${time(d)}</small><br><b>${esc(d.title)}</b><br>${[d.place,d.move,d.desc,d.memo].filter(Boolean).map(esc).join('<br>')}<br>${d.place?link(map(d.place),'地図'):''} ${link(d.url,'参考')}
+${list('comment').filter(c=>c.data.parent===x.id).map(c=>`<div><small>${esc(c.data.by)}:</small> ${esc(c.data.title)} ${btn('×','del',c.id)}</div>`).join('')}
+<div class="row">${btn(d.done?'完了を戻す':'完了','done',x.id)}${btn('コメント','com',x.id)}${btn('↑','up',x.id)}${btn('↓','down',x.id)}${tools(x)}</div></div>`};
+const sum=k=>list('cost').reduce((s,x)=>s+(+x.data[k]||0),0), yen=n=>n.toLocaleString()+'円';
+const people=()=>+get('meta')?.data.title||0;
+const totals=()=>`<div class="c"><b>一人あたり ${yen(sum('min'))}〜${yen(sum('max'))}</b><br>全員分 ${people()?yen(sum('min')*people())+'〜'+yen(sum('max')*people()):'参加人数が未設定'}<br>支払済 ${yen(list('cost').filter(x=>x.data.paid==='支払済').reduce((s,x)=>s+(+x.data.max||0),0))}(一人・最高額)<br><small>レンタカー・ガソリン・高速道路・駐車場などは未計上。料金未入力の項目も含みません。</small></div>`;
+const history=()=>'<h3>最近の編集</h3>'+(logs.slice(0,8).map(l=>`<div><small>${new Date(l.at).toLocaleString('ja-JP')}</small> ${esc(l.who)}が「${esc(l.title)}」を${esc(l.action)}</div>`).join('')||'まだありません');
+const simple=(k,h)=>`<h3>${h}</h3>${btn('追加','add',k)}`+list(k).map(x=>`<div class="c ${x.data.done?'done':''}">${esc(x.data.title)}<div class="row">${k==='check'?btn(x.data.done?'未準備に戻す':'準備OK','done',x.id):''}${tools(x)}</div></div>`).join('');
+const V={
+home(){const now=new Date().toLocaleDateString('sv'),left=Math.ceil((new Date('2026-12-27T00:00')-new Date(now+'T00:00'))/864e5),next=list('ev').find(x=>!x.data.done&&`2026-12-${26+ +x.data.day}`>=now);
+ return `<h1>Tokyo Trip 2026</h1><p>2026/12/27〜12/29<br><b>${left>0?'あと'+left+'日':now<='2026-12-29'?'旅行中':'旅行は終了'}</b> / 参加 ${people()||'未設定'}${people()?'人':''}</p><div class="row">${btn('参加人数を設定','meta')}${btn('名前: '+esc(localStorage.nick||'未設定'),'nick')}${btn('招待URLをコピー','url')}${btn('旅行情報をコピー','copy')}</div>${totals()}<h3>直近の予定</h3>${next?evCard(next):'なし'}<h3>全予定</h3>${list('ev').map(x=>`<div><small>12/${26+ +x.data.day} ${time(x.data)}</small> ${esc(x.data.title)}</div>`).join('')}${history()}`},
+plan:()=>`<div class="row">${[1,2,3].map(n=>btn(DAYS[n],'day',n,n==day?'on':'')).join('')}</div><p>${btn('予定を追加','add','ev')}</p>`+list('ev').filter(x=>x.data.day==day).map(evCard).join(''),
+cost:()=>totals()+btn('費用を追加','add','cost')+list('cost').map(({id,data:d})=>`<div class="c"><small>${esc(d.cat)} ${esc(d.date)} / ${esc(d.paid)}</small><br><b>${esc(d.title)}</b><br>${d.min!==''?yen(+d.min)+'〜'+yen(+d.max||+d.min):'料金未設定'} ${link(d.url,'リンク')}<div class="row">${tools({id})}</div></div>`).join(''),
+map:()=>`<iframe title="地図" src="https://www.google.com/maps?output=embed&q=${encodeURIComponent(place)}"></iframe><div class="row">${MAPS.map(p=>btn(p,'place',p,p===place?'on':'')).join('')}</div><p>${link(map(place),'Google Mapsで開く')}</p><small>「横浜のホテル」は正式名称が未設定のため、検索結果が正しいとは限りません。</small>`,
+more:()=>simple('member','参加者')+simple('check','持ち物')+simple('memo','旅行メモ')+'<h3>参考リンク</h3>'+items.filter(x=>!x.deleted&&x.data.url).map(x=>`<div>${link(x.data.url,esc(x.data.title))}</div>`).join('')};
+function render(){$('#nav').innerHTML=[['home','ホーム'],['plan','日程'],['cost','費用'],['map','地図'],['more','その他']].map(([k,t])=>btn(t,'tab',k,k===tab?'on':'')).join('');$('#main').innerHTML=V[tab]()+(db?'':'<p><small>ローカルモード: 他の端末とは共有されません。</small></p>')}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,id}=b.dataset,x=get(id);
+ if(a==='tab'){tab=id;render()}if(a==='day'){day=+id;render()}if(a==='place'){place=id;render()}
+ if(a==='edit')edit(x);if(a==='add')edit(fresh(id,id==='ev'?{day}:id==='cost'?{min:'',max:'',paid:'未払い'}:{}));
+ if(a==='del'&&confirm('削除しますか?'))put(x,x.data,true);
+ if(a==='done')put(x,{...x.data,done:!x.data.done});
+ if(a==='com')edit(fresh('comment',{parent:id,by:localStorage.nick||'名無し'}));
+ if(a==='meta')edit(get('meta')||{id:'meta',kind:'meta',data:{title:''}});
+ if(a==='nick'){const n=prompt('ニックネーム',localStorage.nick||'');if(n!==null){localStorage.nick=n.trim();render()}}
+ if(a==='up'||a==='down'){const l=list('ev').filter(y=>y.data.day==x.data.day),o=l[l.findIndex(y=>y.id===id)+(a==='up'?-1:1)];if(o){const n=x.data.order;await put(x,{...x.data,order:o.data.order});await put(get(o.id),{...o.data,order:n})}}
+ if(a==='url'||a==='copy'){const t=a==='url'?location.href:'Tokyo Trip 2026\n'+list('ev').map(y=>`12/${26+ +y.data.day} ${time(y.data)} ${y.data.title}`).join('\n');try{await navigator.clipboard.writeText(t);alert('コピーしました')}catch{prompt('コピーしてください',t)}}});
+addEventListener('hashchange',()=>location.reload());
+if(db){ch=db.channel('trip:'+KEY).on('broadcast',{event:'changed'},load).subscribe(s=>s==='SUBSCRIBED'&&load());setInterval(load,30000)}else addEventListener('storage',load);
+load();
+</script></html>
